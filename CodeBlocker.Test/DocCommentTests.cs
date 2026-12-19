@@ -116,6 +116,45 @@ public sealed class DocCommentTests
 	}
 
 	[TestMethod]
+	[DataRow("First\vSecond", DisplayName = "vertical tab")]
+	[DataRow("Red \u001b[31m", DisplayName = "ESC")]
+	[DataRow("a\fb", DisplayName = "form feed")]
+	[DataRow("tab\a", DisplayName = "bell")]
+	[DataRow("nul\0", DisplayName = "NUL")]
+	[DataRow("not a character \uFFFE \uFFFF", DisplayName = "U+FFFE and U+FFFF")]
+	public void CharactersXmlCannotHoldAreReplacedSoTheCommentIsWellFormed(string text) => AssertReplacedAndWellFormed(text);
+
+	// Lone surrogates can't go through a DataRow: attribute strings are stored as UTF-8, which already turns
+	// them into U+FFFD before the test sees them.
+	[TestMethod]
+	public void ALoneHighSurrogateIsReplaced() => AssertReplacedAndWellFormed("Smile \ud83d");
+
+	[TestMethod]
+	public void ALoneLowSurrogateIsReplaced() => AssertReplacedAndWellFormed("\ude00 low");
+
+	private static void AssertReplacedAndWellFormed(string text)
+	{
+		DocComment documentation = new() { Summary = text, Remarks = text };
+		documentation.Params.Add(new DocTag { Name = text, Text = text });
+
+		string rendered = Render(documentation);
+
+		// The compiler reports CS1570 and drops the member's documentation for anything XmlReader refuses.
+		string xml = string.Concat(rendered.Split('\n').Select(line => line.StartsWith("///", StringComparison.Ordinal) ? line[3..] : line));
+		_ = System.Xml.Linq.XElement.Parse($"<doc>{xml}</doc>");
+		StringAssert.Contains(rendered, "\uFFFD");
+		Assert.IsFalse(rendered.Any(char.IsSurrogate), "A lone surrogate was written.");
+	}
+
+	[TestMethod]
+	public void CharactersXmlCanHoldAreKept()
+	{
+		const string Text = "tab\there, smile \ud83d\ude00";
+
+		Assert.AreEqual($"/// <summary>{Text}</summary>\n", Render(new DocComment { Summary = Text }));
+	}
+
+	[TestMethod]
 	public void TextContentIsEscapedByDefault()
 	{
 		// "values in the range <0, 1>" is an entirely ordinary thing for metadata to say, and it

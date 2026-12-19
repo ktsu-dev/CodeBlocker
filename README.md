@@ -269,7 +269,7 @@ Documentation = new DocComment
 /// <returns>The clamped ratio.</returns>
 ```
 
-Set `EscapeText = false` when the text deliberately embeds markup such as `<see cref="…"/>`. `Validate(parameterNames, typeParameterNames)` returns one message per mismatched or missing `<param>`/`<typeparam>` entry, so a generator can report them as build diagnostics instead of letting CS1572 and CS1573 surface inside the generated file.
+Escaping also replaces the characters XML cannot hold at all with U+FFFD: control characters other than tab, unpaired surrogates, U+FFFE and U+FFFF. Without that, the compiler reports CS1570 and drops the member's documentation. Set `EscapeText = false` when the text deliberately embeds markup such as `<see cref="…"/>`. `Validate(parameterNames, typeParameterNames)` returns one message per mismatched or missing `<param>`/`<typeparam>` entry, so a generator can report them as build diagnostics instead of letting CS1572 and CS1573 surface inside the generated file.
 
 ### More Than Braces
 
