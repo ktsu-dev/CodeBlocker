@@ -1906,6 +1906,64 @@ public sealed class TemplateTests
 	}
 
 	[TestMethod]
+	public void AnInitialisedStaticPropertyKeepsItsPlaceAmongFieldsSoStaticInitialisationOrderIsUnchanged()
+	{
+		// Static initialisers run in textual order: moving Doubled above Base would make it read 0.
+		ClassTemplate type = new()
+		{
+			Name = "Settings",
+			Keywords = { "public", "static" },
+			Members =
+			{
+				new PropertyTemplate { Type = "int", Name = "Base", Keywords = { "public", "static" }, Getter = AccessorTemplate.Auto(), DefaultValue = "21" },
+				new FieldTemplate { Type = "int", Name = "Doubled", Keywords = { "public", "static", "readonly" }, DefaultValue = "Base * 2" },
+			},
+		};
+
+		Assert.AreEqual(
+			"""
+			public static class Settings
+			{
+				public static int Base { get; } = 21;
+
+				public static readonly int Doubled = Base * 2;
+			}
+
+			""".ReplaceLineEndings("\n"),
+			Render(type));
+	}
+
+	[TestMethod]
+	public void PropertiesWithoutAStaticInitialiserStillFollowTheFields()
+	{
+		ClassTemplate type = new()
+		{
+			Name = "Widget",
+			Keywords = { "public" },
+			Members =
+			{
+				new PropertyTemplate { Type = "int", Name = "Size", Keywords = { "public" }, Getter = AccessorTemplate.Auto(), DefaultValue = "1" },
+				new PropertyTemplate { Type = "int", Name = "Count", Keywords = { "public", "static" }, Getter = AccessorTemplate.Auto() },
+				new FieldTemplate { Type = "int", Name = "a", Keywords = { "private" } },
+			},
+		};
+
+		Assert.AreEqual(
+			"""
+			public class Widget
+			{
+				private int a;
+
+				public int Size { get; } = 1;
+
+				public static int Count { get; }
+			}
+
+			""".ReplaceLineEndings("\n"),
+			Render(type));
+	}
+
+	[TestMethod]
 	public void SortingCanBeTurnedOffToKeepDeclarationOrder()
 	{
 		ClassTemplate type = new()
