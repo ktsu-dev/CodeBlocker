@@ -184,7 +184,7 @@ internal static class TemplateRendering
 	/// <param name="value">The text.</param>
 	/// <param name="index">The position of the character to test.</param>
 	/// <returns><see langword="true"/> for an unpaired surrogate; otherwise <see langword="false"/>.</returns>
-	private static bool IsLoneSurrogate(string value, int index)
+	internal static bool IsLoneSurrogate(string value, int index)
 	{
 		char c = value[index];
 		if (char.IsHighSurrogate(c))
