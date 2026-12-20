@@ -304,15 +304,28 @@ public class DocComment
 	private string Escape(string text) => EscapeText ? EscapeContent(text) : text;
 
 	/// <summary>
-	/// Escapes the characters that would otherwise be read as markup in element content.
+	/// Escapes the characters that would otherwise be read as markup in element content, and replaces
+	/// the characters XML 1.0 cannot hold at all with U+FFFD.
 	/// </summary>
 	/// <param name="text">The text to escape.</param>
 	/// <returns>The escaped text.</returns>
+	/// <remarks>
+	/// C0 controls other than tab, unpaired surrogates, U+FFFE and U+FFFF have no XML escape
+	/// (<c>&amp;#x1B;</c> is invalid too), and the compiler drops a member's documentation with CS1570 when
+	/// it meets one. Line terminators never get here: the text has already been split on them.
+	/// </remarks>
 	private static string EscapeContent(string text)
 	{
 		StringBuilder builder = new(text.Length);
-		foreach (char character in text)
+		for (int i = 0; i < text.Length; i++)
 		{
+			char character = text[i];
+			if (IsInvalidInXml(text, i))
+			{
+				builder.Append('\uFFFD');
+				continue;
+			}
+
 			switch (character)
 			{
 				case '&':
@@ -344,4 +357,19 @@ public class DocComment
 	/// <returns>The escaped value.</returns>
 	private static string EscapeAttribute(string value) =>
 		EscapeContent(value).Replace("\"", "&quot;");
+
+	/// <summary>
+	/// Reports whether the character at <paramref name="index"/> is one that XML 1.0 does not allow in a
+	/// document, escaped or not.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <param name="index">The position of the character to test.</param>
+	/// <returns><see langword="true"/> when the character cannot appear in XML; otherwise <see langword="false"/>.</returns>
+	private static bool IsInvalidInXml(string text, int index)
+	{
+		char character = text[index];
+		return (character < '\u0020' && character is not '\t' and not '\n' and not '\r')
+			|| character is '\uFFFE' or '\uFFFF'
+			|| TemplateRendering.IsLoneSurrogate(text, index);
+	}
 }
