@@ -2573,4 +2573,127 @@ public sealed class TemplateTests
 	}
 
 	#endregion
+
+	#region Throwing callbacks
+
+	// A BodyFactory is user code and may throw. When it does, the exception propagates and nothing
+	// of the declaration it belongs to is left in the buffer, so a caller that catches it can carry
+	// on writing (ktsu-dev/CodeBlocker#176).
+
+	private static readonly Action<CodeBlocker> ThrowingBody = _ => throw new InvalidOperationException("no body");
+
+	private static void AssertThrowsAndWritesNothing(Action<CodeBlocker> write)
+	{
+		using CodeBlocker codeBlocker = CodeBlocker.Create(CodeBlocker.DefaultIndentString, NewLines.Lf);
+		codeBlocker.WriteLine("// before");
+		string before = codeBlocker.ToString();
+
+		InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(() => write(codeBlocker));
+		Assert.AreEqual("no body", exception.Message);
+		Assert.AreEqual(before, codeBlocker.ToString());
+
+		// The buffer is still usable, and the next line starts where a line should.
+		codeBlocker.WriteLine("// after");
+		Assert.AreEqual(before + "// after\n", codeBlocker.ToString());
+	}
+
+	[TestMethod]
+	public void AClassWhoseMethodBodyThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(codeBlocker => codeBlocker.AddClass(new ClassTemplate
+		{
+			Name = "C",
+			Members =
+			{
+				new FieldTemplate { Name = "a", Type = "int" },
+				new MethodTemplate { Name = "M", Type = "void", Keywords = { "public" }, BodyFactory = ThrowingBody },
+				new FieldTemplate { Name = "b", Type = "int" },
+			},
+		}));
+
+	[TestMethod]
+	public void AClassWhoseNestedTypesMemberThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(codeBlocker => codeBlocker.AddClass(new ClassTemplate
+		{
+			Name = "Outer",
+			Members = { new FieldTemplate { Name = "a", Type = "int" } },
+			NestedClasses =
+			{
+				new ClassTemplate
+				{
+					Name = "Inner",
+					Members = { new MethodTemplate { Name = "M", Type = "void", BodyFactory = ThrowingBody } },
+				},
+			},
+		}));
+
+	[TestMethod]
+	public void AMethodWhoseBodyThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(new MethodTemplate
+		{
+			Name = "M",
+			Type = "void",
+			Keywords = { "public" },
+			Documentation = new DocComment { Summary = "s" },
+			BodyFactory = ThrowingBody,
+		}.WriteTo);
+
+	[TestMethod]
+	public void AConstructorWhoseBodyThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(new ConstructorTemplate
+		{
+			Name = "C",
+			Keywords = { "public" },
+			BaseParameters = { "x" },
+			BodyFactory = ThrowingBody,
+		}.WriteTo);
+
+	[TestMethod]
+	public void AnOperatorWhoseBodyThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(new OperatorTemplate
+		{
+			Type = "C",
+			Symbol = "+",
+			Keywords = { "public", "static" },
+			Parameters = { new ParameterTemplate { Type = "C", Name = "a" }, new ParameterTemplate { Type = "C", Name = "b" } },
+			BodyFactory = ThrowingBody,
+		}.WriteTo);
+
+	[TestMethod]
+	public void APropertyWhoseExpressionBodyThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(new PropertyTemplate
+		{
+			Type = "int",
+			Name = "P",
+			Documentation = new DocComment { Summary = "s" },
+			ExpressionBodyFactory = ThrowingBody,
+		}.WriteTo);
+
+	[TestMethod]
+	public void APropertyWhoseBlockAccessorThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(new PropertyTemplate
+		{
+			Type = "int",
+			Name = "P",
+			Documentation = new DocComment { Summary = "s" },
+			Getter = AccessorTemplate.Block(codeBlocker => codeBlocker.WriteLine("return 1;")),
+			Setter = AccessorTemplate.Block(ThrowingBody),
+		}.WriteTo);
+
+	[TestMethod]
+	public void AClassWhosePropertyBlockAccessorThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(codeBlocker => codeBlocker.AddClass(new ClassTemplate
+		{
+			Name = "C",
+			Members =
+			{
+				new FieldTemplate { Name = "a", Type = "int" },
+				new PropertyTemplate { Type = "int", Name = "P", Getter = AccessorTemplate.Block(ThrowingBody) },
+			},
+		}));
+
+	[TestMethod]
+	public void AnAccessorWhoseBlockBodyThrowsWritesNothing() =>
+		AssertThrowsAndWritesNothing(codeBlocker => AccessorTemplate.Block(ThrowingBody).WriteTo(codeBlocker, "get"));
+
+	#endregion
 }

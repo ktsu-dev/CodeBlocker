@@ -85,6 +85,22 @@ public class CodeBlocker : IDisposable
 	/// <returns><see langword="true"/> when it has been checked and need not be again.</returns>
 	internal bool IsChecked(object template) => checkedTemplates?.Contains(template) == true;
 
+	/// <summary>
+	/// Lets <paramref name="fragmentWriter"/>, a buffer a template renders part of itself into
+	/// before splicing it here, see the types this template write has already checked, so that
+	/// rendering them there does not check them again.
+	/// </summary>
+	/// <param name="fragmentWriter">The buffer the fragment is rendered into.</param>
+	/// <remarks>
+	/// The buffer's write is left open, so a nested type written into it cannot end it and forget
+	/// what was checked before its siblings are written. The buffer is discarded once spliced.
+	/// </remarks>
+	internal void ShareCheckedTemplatesWith(CodeBlocker fragmentWriter)
+	{
+		fragmentWriter.checkedTemplates = checkedTemplates;
+		fragmentWriter.templateWriteDepth = templateWriteDepth;
+	}
+
 	private void EndTemplateWrite()
 	{
 		if (--templateWriteDepth == 0)

@@ -114,6 +114,13 @@ The library is built around these types:
    objects and own all the punctuation, spacing and indentation. Rendering lives in the internal
    `TemplateRendering`; a `BodyFactory` writes only the body, with no leading separator.
 
+   A template runs every user callback (body, expression body, accessor body, and for a type
+   all of its members) into a fragment *before* it writes its own header, then splices the result.
+   A callback that throws therefore leaves nothing of the declaration behind, and the caller can
+   catch and carry on writing (ktsu-dev/CodeBlocker#176). A new template must keep that order. A
+   type renders its members through `ShareCheckedTemplatesWith`, so what the write has already
+   checked is not checked, and its callbacks not run, again.
+
    When emitting a multi-line fragment inside a template, route it through
    `TemplateRendering.SpliceFragment` rather than `NewLine()`/`WriteLineNoTabs` —
    `IndentedTextWriter.WriteLineNoTabs` does not re-arm the pending-tab flag, so the next line
