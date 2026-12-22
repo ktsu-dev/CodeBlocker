@@ -46,11 +46,22 @@ internal static class TemplateRendering
 	/// <param name="fragment">The rendered fragment.</param>
 	/// <returns>The fragment's lines.</returns>
 	/// <remarks>
-	/// A terminator inside a verbatim string literal (<c>@"..."</c>, <c>$@"..."</c>, <c>@$"..."</c>)
+	/// <para>
+	/// Every line break splits: <c>\r\n</c>, <c>\n</c> and <c>\r</c> as well as the configured
+	/// terminator. A callback's text often comes from a verbatim or raw string literal in the
+	/// generator's own source, whose line endings follow how that file was checked out rather than
+	/// the writer's setting. Each line goes back out through <see cref="CodeBlocker.WriteLine(string)"/>,
+	/// so splitting on all of them gives the output the configured terminator throughout, and lays it
+	/// out the same whichever way the generator was checked out (ktsu-dev/CodeBlocker#123), as
+	/// <c>DocComment</c> already does for documentation text.
+	/// </para>
+	/// <para>
+	/// A line break inside a verbatim string literal (<c>@"..."</c>, <c>$@"..."</c>, <c>@$"..."</c>)
 	/// is part of the string's value, not a line break in the code, so it is not a split point: the
-	/// line that holds it keeps the terminator, and writing that line through
+	/// line that holds it keeps the break as written, and writing that line through
 	/// <see cref="CodeBlocker.WriteLine(string)"/> indents only its first physical line. Re-indenting
-	/// the continuation lines instead would add the indent to the string's value.
+	/// the continuation lines, or changing their terminator, would change the string's value.
+	/// </para>
 	/// </remarks>
 	internal static string[] SplitLines(CodeBlocker parent, string fragment)
 	{
@@ -63,23 +74,19 @@ internal static class TemplateRendering
 		bool[] inVerbatimText = VerbatimStringScanner.FindVerbatimText(fragment);
 		List<string> lines = [];
 		int lineStart = 0;
-		int searchFrom = 0;
-		while (true)
+		int i = 0;
+		while (i < fragment.Length)
 		{
-			int split = fragment.IndexOf(terminator, searchFrom, StringComparison.Ordinal);
-			if (split < 0)
+			int breakLength = inVerbatimText[i] ? 0 : LineBreakLengthAt(fragment, i, terminator);
+			if (breakLength == 0)
 			{
-				break;
-			}
-
-			searchFrom = split + terminator.Length;
-			if (inVerbatimText[split])
-			{
+				i++;
 				continue;
 			}
 
-			lines.Add(fragment[lineStart..split]);
-			lineStart = searchFrom;
+			lines.Add(fragment[lineStart..i]);
+			i += breakLength;
+			lineStart = i;
 		}
 
 		// A trailing terminator leaves an empty tail, which is not a line of its own.
@@ -89,6 +96,30 @@ internal static class TemplateRendering
 		}
 
 		return [.. lines];
+	}
+
+	/// <summary>
+	/// Gets the length of the line break that starts at <paramref name="index"/>, or 0 when none does.
+	/// </summary>
+	/// <param name="fragment">The rendered fragment.</param>
+	/// <param name="index">The position to look at.</param>
+	/// <param name="terminator">The configured terminator, which is a break even when it is not a line break.</param>
+	/// <returns>The number of characters the break spans.</returns>
+	/// <remarks>
+	/// The longest break that matches wins, so <c>\r\n</c> is one break, not two, under a <c>\r</c>
+	/// or <c>\n</c> terminator.
+	/// </remarks>
+	private static int LineBreakLengthAt(string fragment, int index, string terminator)
+	{
+		int lineBreak = fragment[index] switch
+		{
+			'\r' when index + 1 < fragment.Length && fragment[index + 1] == '\n' => 2,
+			'\r' or '\n' => 1,
+			_ => 0,
+		};
+
+		bool atTerminator = string.CompareOrdinal(fragment, index, terminator, 0, terminator.Length) == 0;
+		return atTerminator ? Math.Max(lineBreak, terminator.Length) : lineBreak;
 	}
 
 	/// <summary>

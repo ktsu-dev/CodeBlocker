@@ -52,6 +52,26 @@ public sealed class SplitLinesTests
 	public void ACrLfTerminatorInsideAVerbatimStringIsNotASplitPoint() =>
 		Assert.AreEqual("a = @\"p\r\nq\";|b", Split("a = @\"p\r\nq\";\r\nb\r\n", NewLines.CrLf));
 
+	// A callback's text follows the line endings of the generator's own source file, not the
+	// writer's, so every line break splits whatever the configured terminator (ktsu-dev/CodeBlocker#123).
+	[TestMethod]
+	[DataRow("a\r\nb\r\n", NewLines.Lf, "a|b", DisplayName = "CRLF text, LF writer")]
+	[DataRow("a\nb\n", NewLines.CrLf, "a|b", DisplayName = "LF text, CRLF writer")]
+	[DataRow("a\rb\r", NewLines.Lf, "a|b", DisplayName = "CR text, LF writer")]
+	[DataRow("a\r\nb\nc\rd", NewLines.CrLf, "a|b|c|d", DisplayName = "Mixed text, CRLF writer")]
+	[DataRow("a\r\n\r\nb", NewLines.Lf, "a||b", DisplayName = "A blank CRLF line stays one blank line")]
+	[DataRow("a\r\nb", "\r", "a|b", DisplayName = "CRLF is one break under a CR writer")]
+	[DataRow("a<EOL>b\nc", "<EOL>", "a|b|c", DisplayName = "A terminator that is no line break, and a line break")]
+	public void SplitsOnEveryLineBreak(string fragment, string newLine, string expected) =>
+		Assert.AreEqual(expected, Split(fragment, newLine));
+
+	[TestMethod]
+	public void ALineBreakOfTheOtherKindInsideAVerbatimStringIsKeptAsWritten()
+	{
+		Assert.AreEqual("a = @\"p\r\nq\";|b", Split("a = @\"p\r\nq\";\nb\n", NewLines.Lf));
+		Assert.AreEqual("a = @\"p\nq\";|b", Split("a = @\"p\nq\";\r\nb\r\n", NewLines.CrLf));
+	}
+
 	[TestMethod]
 	public void AnEmptyTerminatorLeavesTheFragmentWhole()
 	{
