@@ -309,11 +309,6 @@ internal static class TemplateRendering
 	/// <see langword="null"/> writes a terminating semicolon instead, for a declaration with no body
 	/// — an abstract, partial or interface member.
 	/// </param>
-	/// <remarks>
-	/// A body whose first line starts with <c>=&gt;</c> is an expression body: that line stays on the
-	/// declaration line, however many lines follow it. Any other body of more than one line is a
-	/// braced body and starts on the line after the declaration.
-	/// </remarks>
 	internal static void WriteBody(CodeBlocker codeBlocker, Action<CodeBlocker>? bodyFactory)
 	{
 		if (bodyFactory is null)
