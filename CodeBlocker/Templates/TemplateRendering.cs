@@ -309,6 +309,11 @@ internal static class TemplateRendering
 	/// <see langword="null"/> writes a terminating semicolon instead, for a declaration with no body
 	/// — an abstract, partial or interface member.
 	/// </param>
+	/// <remarks>
+	/// A body whose first line starts with <c>=&gt;</c> is an expression body: that line stays on the
+	/// declaration line, however many lines follow it. Any other body of more than one line is a
+	/// braced body and starts on the line after the declaration.
+	/// </remarks>
 	internal static void WriteBody(CodeBlocker codeBlocker, Action<CodeBlocker>? bodyFactory)
 	{
 		if (bodyFactory is null)
@@ -357,6 +362,18 @@ internal static class TemplateRendering
 			// An expression body stays on the declaration line.
 			codeBlocker.Write(" ");
 			codeBlocker.WriteLine(contentLines[0]);
+			return;
+		}
+
+		// A multi-line expression body keeps its arrow on the declaration line, and its remaining
+		// lines are spliced at the current indent, the layout an expression-bodied property gets from
+		// WriteExpressionBody. Taken for a braced body, the arrow would go on a line of its own.
+		string firstLine = lines[0].TrimStart();
+		if (firstLine.StartsWith("=>", StringComparison.Ordinal))
+		{
+			codeBlocker.Write(" ");
+			codeBlocker.WriteLine(firstLine);
+			SpliceLines(codeBlocker, lines.Skip(1));
 			return;
 		}
 
