@@ -1,8 +1,6 @@
-## v2.4.5 (patch)
+## v2.4.6-pre.1 (prerelease)
 
-Changes since v2.4.4:
+Changes since v2.4.5:
 
-- Replace characters XML cannot hold in escaped doc comments [patch] (Claude)
-- Refuse keywords on a source file and write its documentation as plain comments [patch] (Claude)
-- Keep initialised static properties in place among fields when sorting members [patch] (Claude)
+- Bump Polyfill from 12.0.0 to 12.1.0 (dependabot[bot])
 
