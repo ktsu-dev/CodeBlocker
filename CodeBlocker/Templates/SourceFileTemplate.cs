@@ -27,6 +27,11 @@ public class SourceFileTemplate : TemplateBase
 	/// <summary>
 	/// Gets the namespaces to import, without the <c>using</c> keyword or trailing semicolon.
 	/// </summary>
+	/// <remarks>
+	/// When <see cref="Namespace"/> is set the usings are written inside it, so they bind relative to
+	/// it, and global <see cref="TemplateBase.Attributes"/> written before the namespace cannot use
+	/// them: name an attribute's type fully qualified.
+	/// </remarks>
 	public Collection<string> Usings { get; } = [];
 
 	/// <summary>Gets the types declared in the file.</summary>
@@ -46,11 +51,16 @@ public static class SourceFileTemplateExtensions
 	/// <returns>The same <see cref="CodeBlocker"/>, for chaining.</returns>
 	/// <remarks>
 	/// <para>
-	/// The only attributes a file can carry are global ones (<c>assembly:</c>, <c>module:</c>), and
-	/// C# only accepts them after every using directive and before the namespace. So when the file
-	/// has attributes, its usings come first, then the attributes, then the namespace; that is the one
-	/// order in which an attribute can be named through the file's own usings. A file with no
-	/// attributes keeps the usings inside its file-scoped namespace.
+	/// When the file has a namespace, its usings are always written inside the file-scoped
+	/// namespace, so a relative using such as <c>Models</c> binds to <c>Contoso.Widgets.Models</c>
+	/// whether or not the file has attributes. The only attributes a file can carry are global ones
+	/// (<c>assembly:</c>, <c>module:</c>), and C# only accepts them before the namespace, so they are
+	/// written first and are not in scope of the file's usings: name their types fully qualified, for
+	/// example <c>assembly: System.CLSCompliant(true)</c>.
+	/// </para>
+	/// <para>
+	/// A file with no namespace writes its usings first and then its attributes, which is the only
+	/// order C# accepts at compilation-unit level.
 	/// </para>
 	/// <para>
 	/// <see cref="TemplateBase.Documentation"/> is written as plain <c>//</c> comment lines, because
@@ -84,16 +94,29 @@ public static class SourceFileTemplateExtensions
 
 		WriteDocumentationAsComments(codeBlocker, template.Documentation);
 		codeBlocker.AddComments(template.Comments);
-		// A list of only blank attributes writes none, so it must not move the usings either.
-		if (TemplateRendering.NonBlank(template.Attributes).Count > 0)
+		// A list of only blank attributes writes none, so it must not leave a blank line either.
+		bool hasAttributes = TemplateRendering.NonBlank(template.Attributes).Count > 0;
+		if (string.IsNullOrWhiteSpace(template.Namespace))
 		{
+			// With no namespace every using is at compilation-unit level, where C# only accepts
+			// global attributes after the last using directive.
 			codeBlocker.WriteUsings(template.Usings);
-			codeBlocker.AddAttributes(template.Attributes);
-			codeBlocker.NewLine();
-			codeBlocker.WriteFileScopedNamespace(template.Namespace);
+			if (hasAttributes)
+			{
+				codeBlocker.AddAttributes(template.Attributes);
+				codeBlocker.NewLine();
+			}
 		}
 		else
 		{
+			// The usings stay inside the namespace whether or not the file has attributes, so a
+			// relative using such as "Models" binds the same way in both cases.
+			if (hasAttributes)
+			{
+				codeBlocker.AddAttributes(template.Attributes);
+				codeBlocker.NewLine();
+			}
+
 			codeBlocker.WriteFileScopedNamespace(template.Namespace);
 			codeBlocker.WriteUsings(template.Usings);
 		}

@@ -2466,18 +2466,18 @@ public sealed class TemplateTests
 	}
 
 	[TestMethod]
-	public void ASourceFileWritesItsGlobalAttributesAfterItsUsingsAndBeforeItsNamespace()
+	public void ASourceFileWritesItsGlobalAttributesBeforeItsNamespaceAndKeepsItsUsingsInsideIt()
 	{
 		SourceFileTemplate file = new()
 		{
 			Namespace = "Contoso",
 			Usings = { "System" },
-			Attributes = { "assembly: CLSCompliant(true)" },
+			Attributes = { "assembly: System.CLSCompliant(true)" },
 			Classes = { new ClassTemplate { Name = "Widget", Keywords = { "public" } } },
 		};
 
 		Assert.AreEqual(
-			"using System;\n\n[assembly: CLSCompliant(true)]\n\nnamespace Contoso;\n\npublic class Widget\n{\n}\n\n",
+			"[assembly: System.CLSCompliant(true)]\n\nnamespace Contoso;\n\nusing System;\n\npublic class Widget\n{\n}\n\n",
 			Render(codeBlocker => codeBlocker.AddSourceFile(file)));
 	}
 
