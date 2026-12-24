@@ -535,6 +535,168 @@ public sealed class TemplateTests
 			Render(type));
 	}
 
+	private static void WriteSwitchExpressionBody(CodeBlocker codeBlocker)
+	{
+		codeBlocker.WriteLine("=> k switch");
+		using (new ScopeWithTrailingSemicolon(codeBlocker))
+		{
+			codeBlocker.WriteLine("_ => 0,");
+		}
+	}
+
+	[TestMethod]
+	public void AMultiLineExpressionBodiedMethodKeepsItsArrowOnTheDeclarationLine()
+	{
+		// ktsu-dev/CodeBlocker#163: the same layout a PropertyTemplate.ExpressionBodyFactory gives.
+		ClassTemplate type = new()
+		{
+			Name = "C",
+			Keywords = { "public" },
+			Members = { new MethodTemplate { Type = "int", Name = "M", Keywords = { "public" }, BodyFactory = WriteSwitchExpressionBody } },
+		};
+
+		Assert.AreEqual(
+			"""
+			public class C
+			{
+				public int M() => k switch
+				{
+					_ => 0,
+				};
+			}
+
+			""".ReplaceLineEndings("\n"),
+			Render(type));
+	}
+
+	[TestMethod]
+	public void AMultiLineExpressionBodiedOperatorKeepsItsArrowOnTheDeclarationLine()
+	{
+		OperatorTemplate op = new()
+		{
+			Kind = OperatorKind.Explicit,
+			Type = "int",
+			Keywords = { "public", "static" },
+			Parameters = { new ParameterTemplate { Type = "C", Name = "c" } },
+			BodyFactory = codeBlocker =>
+			{
+				codeBlocker.WriteLine("=> c.k switch");
+				using (new ScopeWithTrailingSemicolon(codeBlocker))
+				{
+					codeBlocker.WriteLine("_ => 0,");
+				}
+			},
+		};
+
+		Assert.AreEqual(
+			"""
+			public static explicit operator int(C c) => c.k switch
+			{
+				_ => 0,
+			};
+
+			""".ReplaceLineEndings("\n"),
+			Render(op));
+	}
+
+	[TestMethod]
+	public void AMultiLineExpressionBodiedConstructorKeepsItsArrowOnTheDeclarationLine()
+	{
+		ConstructorTemplate ctor = new() { Name = "C", Keywords = { "public" }, BodyFactory = WriteSwitchExpressionBody };
+
+		Assert.AreEqual(
+			"""
+			public C() => k switch
+			{
+				_ => 0,
+			};
+
+			""".ReplaceLineEndings("\n"),
+			Render(ctor));
+	}
+
+	[TestMethod]
+	public void AMultiLineExpressionBodiedConstructorWithAnInitialiserKeepsItsArrowOnTheInitialiserLine()
+	{
+		ConstructorTemplate ctor = new()
+		{
+			Name = "C",
+			Keywords = { "public" },
+			ChainsToThis = true,
+			BaseParameters = { "0" },
+			BodyFactory = WriteSwitchExpressionBody,
+		};
+
+		Assert.AreEqual(
+			"""
+			public C()
+				: this(0) => k switch
+			{
+				_ => 0,
+			};
+
+			""".ReplaceLineEndings("\n"),
+			Render(ctor));
+	}
+
+	[TestMethod]
+	public void AMultiLineExpressionBodyWithAnIndentedArrowKeepsItOnTheDeclarationLine()
+	{
+		MethodTemplate method = new()
+		{
+			Type = "int",
+			Name = "M",
+			BodyFactory = codeBlocker =>
+			{
+				codeBlocker.NewLine();
+				codeBlocker.Indent();
+				codeBlocker.WriteLine("=> k switch");
+				codeBlocker.Outdent();
+				using (new ScopeWithTrailingSemicolon(codeBlocker))
+				{
+					codeBlocker.WriteLine("_ => 0,");
+				}
+			},
+		};
+
+		Assert.AreEqual(
+			"""
+			int M() => k switch
+			{
+				_ => 0,
+			};
+
+			""".ReplaceLineEndings("\n"),
+			Render(method));
+	}
+
+	[TestMethod]
+	public void AMultiLineBracedMethodBodyStillStartsOnTheNextLine()
+	{
+		MethodTemplate method = new()
+		{
+			Type = "void",
+			Name = "M",
+			BodyFactory = codeBlocker =>
+			{
+				using (new Scope(codeBlocker))
+				{
+					codeBlocker.WriteLine("Run();");
+				}
+			},
+		};
+
+		Assert.AreEqual(
+			"""
+			void M()
+			{
+				Run();
+			}
+
+			""".ReplaceLineEndings("\n"),
+			Render(method));
+	}
+
 	[TestMethod]
 	public void AMultiLineExpressionBodiedAccessorKeepsTheEnclosingIndent()
 	{

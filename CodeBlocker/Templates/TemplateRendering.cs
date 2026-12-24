@@ -371,6 +371,18 @@ internal static class TemplateRendering
 			return;
 		}
 
+		// A multi-line expression body keeps its arrow on the declaration line, and its remaining
+		// lines are spliced at the current indent, the layout an expression-bodied property gets from
+		// WriteExpressionBody. Taken for a braced body, the arrow would go on a line of its own.
+		string firstLine = lines[0].TrimStart();
+		if (firstLine.StartsWith("=>", StringComparison.Ordinal))
+		{
+			codeBlocker.Write(" ");
+			codeBlocker.WriteLine(firstLine);
+			SpliceLines(codeBlocker, lines.Skip(1));
+			return;
+		}
+
 		// A braced body starts on the line after the declaration.
 		codeBlocker.WriteLine();
 		SpliceLines(codeBlocker, lines);
