@@ -70,9 +70,10 @@ public class PropertyTemplate : MemberTemplate
 			return;
 		}
 
-		// Likewise rendered up front, for an expression accessor's body.
-		string[]? getterExpression = Getter?.RenderExpression(codeBlocker, "get");
-		string[]? setterExpression = Setter?.RenderExpression(codeBlocker, SetterKeyword);
+		// Likewise rendered up front, for an accessor's body: a callback that throws must leave
+		// nothing of the declaration behind (ktsu-dev/CodeBlocker#176).
+		string[]? getterBody = Getter?.RenderBody(codeBlocker, "get");
+		string[]? setterBody = Setter?.RenderBody(codeBlocker, SetterKeyword);
 
 		base.WriteTo(codeBlocker);
 
@@ -82,7 +83,7 @@ public class PropertyTemplate : MemberTemplate
 			return;
 		}
 
-		WriteAccessorList(codeBlocker, getterExpression, setterExpression);
+		WriteAccessorList(codeBlocker, getterBody, setterBody);
 	}
 
 	/// <inheritdoc/>
@@ -180,14 +181,14 @@ public class PropertyTemplate : MemberTemplate
 		codeBlocker.WriteLine(HasDefaultValue ? ";" : string.Empty);
 	}
 
-	private void WriteAccessorList(CodeBlocker codeBlocker, string[]? getterExpression, string[]? setterExpression)
+	private void WriteAccessorList(CodeBlocker codeBlocker, string[]? getterBody, string[]? setterBody)
 	{
 		codeBlocker.WriteLine();
 		codeBlocker.WriteLine("{");
 		codeBlocker.Indent();
 
-		Getter?.WriteTo(codeBlocker, "get", getterExpression);
-		Setter?.WriteTo(codeBlocker, SetterKeyword, setterExpression);
+		Getter?.WriteTo(codeBlocker, "get", getterBody);
+		Setter?.WriteTo(codeBlocker, SetterKeyword, setterBody);
 
 		codeBlocker.Outdent();
 

@@ -85,6 +85,13 @@ public class ClassTemplate : TemplateBase
 		}
 
 		string keyword = TypeKindKeywords.For(Kind);
+
+		// Members run user callbacks, which can throw. They are rendered before the declaration is
+		// written, so that a throwing callback leaves nothing of the type behind: written in place,
+		// the header would already be out, and the body's Scope would write its closing brace onto
+		// the unfinished member as the exception unwound (ktsu-dev/CodeBlocker#176).
+		string body = IsBodylessPositionalRecord ? string.Empty : RenderBody(codeBlocker);
+
 		base.WriteTo(codeBlocker);
 
 		codeBlocker.Write($"{keyword} {Name}");
@@ -108,7 +115,10 @@ public class ClassTemplate : TemplateBase
 		// Terminate the declaration line, whether it ended with the name, the base list, or the
 		// last constraint clause.
 		codeBlocker.WriteLine();
-		WriteBodyTo(codeBlocker);
+		using (new Scope(codeBlocker))
+		{
+			TemplateRendering.SpliceFragment(codeBlocker, body);
+		}
 	}
 
 	/// <inheritdoc/>
@@ -161,9 +171,22 @@ public class ClassTemplate : TemplateBase
 		codeBlocker.Write($" : {string.Join(", ", baseAndInterfaces)}");
 	}
 
-	private void WriteBodyTo(CodeBlocker codeBlocker)
+	/// <summary>
+	/// Renders the members and nested types into a buffer configured like
+	/// <paramref name="codeBlocker"/>, for splicing inside the type's braces.
+	/// </summary>
+	/// <param name="codeBlocker">The <see cref="CodeBlocker"/> the type is being written to.</param>
+	/// <returns>The rendered body, without its braces.</returns>
+	private string RenderBody(CodeBlocker codeBlocker)
 	{
-		using Scope scope = new(codeBlocker);
+		using CodeBlocker fragmentWriter = CodeBlocker.Create(codeBlocker.IndentString, codeBlocker.NewLineString);
+		codeBlocker.ShareCheckedTemplatesWith(fragmentWriter);
+		WriteMembersTo(fragmentWriter);
+		return fragmentWriter.ToString();
+	}
+
+	private void WriteMembersTo(CodeBlocker codeBlocker)
+	{
 
 		IEnumerable<MemberTemplate> members = SortMembers
 			? Members.OrderBy(MemberTemplate.MemberSortOrder)

@@ -111,7 +111,7 @@ internal static class TemplateRendering
 	/// </summary>
 	/// <param name="parent">The <see cref="CodeBlocker"/> to write the lines to.</param>
 	/// <param name="lines">The lines, as <see cref="SplitLines"/> returns them.</param>
-	private static void SpliceLines(CodeBlocker parent, IEnumerable<string> lines)
+	internal static void SpliceLines(CodeBlocker parent, IEnumerable<string> lines)
 	{
 		foreach (string line in lines)
 		{
@@ -301,23 +301,34 @@ internal static class TemplateRendering
 	}
 
 	/// <summary>
+	/// Renders a member body, so that a callback that throws does so before anything of the
+	/// declaration it belongs to is written.
+	/// </summary>
+	/// <param name="codeBlocker">The <see cref="CodeBlocker"/> the body will be written to.</param>
+	/// <param name="bodyFactory">The callback that writes the body, or <see langword="null"/>.</param>
+	/// <returns>
+	/// The rendered body for <see cref="WriteBody"/>, or <see langword="null"/> when
+	/// <paramref name="bodyFactory"/> is <see langword="null"/>.
+	/// </returns>
+	internal static string? RenderBody(CodeBlocker codeBlocker, Action<CodeBlocker>? bodyFactory) =>
+		bodyFactory is null ? null : RenderFragment(codeBlocker, bodyFactory);
+
+	/// <summary>
 	/// Writes a member body, terminating the declaration line.
 	/// </summary>
 	/// <param name="codeBlocker">The <see cref="CodeBlocker"/> to write to.</param>
-	/// <param name="bodyFactory">
-	/// The callback that writes the body, supplying its own braces or expression-body arrow.
-	/// <see langword="null"/> writes a terminating semicolon instead, for a declaration with no body
-	/// — an abstract, partial or interface member.
+	/// <param name="body">
+	/// The body, as <see cref="RenderBody"/> rendered it, supplying its own braces or expression-body
+	/// arrow. <see langword="null"/> writes a terminating semicolon instead, for a declaration with no
+	/// body — an abstract, partial or interface member.
 	/// </param>
-	internal static void WriteBody(CodeBlocker codeBlocker, Action<CodeBlocker>? bodyFactory)
+	internal static void WriteBody(CodeBlocker codeBlocker, string? body)
 	{
-		if (bodyFactory is null)
+		if (body is null)
 		{
 			codeBlocker.WriteLine(";");
 			return;
 		}
-
-		string body = RenderFragment(codeBlocker, bodyFactory);
 
 		// Blank lines before the first and after the last line of the body are spacing the factory
 		// left around it, not part of it: spliced, a leading one would separate the declaration from
