@@ -86,7 +86,7 @@ public class AccessorTemplate
 		Ensure.NotNull(codeBlocker);
 		Validate();
 
-		WriteTo(codeBlocker, keyword, RenderExpression(codeBlocker, keyword));
+		WriteTo(codeBlocker, keyword, RenderBody(codeBlocker, keyword));
 	}
 
 	/// <summary>
@@ -103,12 +103,28 @@ public class AccessorTemplate
 			: null;
 
 	/// <summary>
-	/// Writes the accessor, using an expression already rendered by <see cref="RenderExpression"/>.
+	/// Renders the body of an <see cref="AccessorKind.Expression"/> or <see cref="AccessorKind.Block"/>
+	/// accessor, so that a callback that throws, or writes no expression, does so before the property
+	/// it belongs to writes anything (ktsu-dev/CodeBlocker#176).
+	/// </summary>
+	/// <param name="codeBlocker">The <see cref="CodeBlocker"/> the accessor will be written to.</param>
+	/// <param name="keyword">The accessor keyword, for the exception message.</param>
+	/// <returns>The body's lines, or <see langword="null"/> for an automatic accessor.</returns>
+	/// <exception cref="InvalidOperationException">An expression accessor's <see cref="BodyFactory"/> wrote no expression.</exception>
+	internal string[]? RenderBody(CodeBlocker codeBlocker, string keyword) => Kind switch
+	{
+		AccessorKind.Expression => RenderExpression(codeBlocker, keyword),
+		AccessorKind.Block => TemplateRendering.SplitLines(codeBlocker, TemplateRendering.RenderFragment(codeBlocker, BodyFactory)),
+		_ => null,
+	};
+
+	/// <summary>
+	/// Writes the accessor, using a body already rendered by <see cref="RenderBody"/>.
 	/// </summary>
 	/// <param name="codeBlocker">The <see cref="CodeBlocker"/> to write to.</param>
 	/// <param name="keyword">The accessor keyword: <c>get</c>, <c>set</c> or <c>init</c>.</param>
-	/// <param name="expression">The rendered expression, for an <see cref="AccessorKind.Expression"/> accessor.</param>
-	internal void WriteTo(CodeBlocker codeBlocker, string keyword, string[]? expression)
+	/// <param name="body">The rendered body, for an <see cref="AccessorKind.Expression"/> or <see cref="AccessorKind.Block"/> accessor.</param>
+	internal void WriteTo(CodeBlocker codeBlocker, string keyword, string[]? body)
 	{
 		string prefix = string.IsNullOrEmpty(Modifier) ? keyword : $"{Modifier} {keyword}";
 
@@ -120,14 +136,14 @@ public class AccessorTemplate
 
 			case AccessorKind.Expression:
 				codeBlocker.Write(prefix);
-				TemplateRendering.WriteExpressionBody(codeBlocker, expression ?? RenderExpression(codeBlocker, keyword)!);
+				TemplateRendering.WriteExpressionBody(codeBlocker, body ?? RenderExpression(codeBlocker, keyword)!);
 				break;
 
 			case AccessorKind.Block:
 				codeBlocker.WriteLine(prefix);
 				using (new Scope(codeBlocker))
 				{
-					TemplateRendering.SpliceFragment(codeBlocker, TemplateRendering.RenderFragment(codeBlocker, BodyFactory));
+					TemplateRendering.SpliceLines(codeBlocker, body ?? RenderBody(codeBlocker, keyword)!);
 				}
 
 				break;

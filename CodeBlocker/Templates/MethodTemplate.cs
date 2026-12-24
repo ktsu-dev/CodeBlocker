@@ -47,11 +47,15 @@ public class MethodTemplate : MemberTemplate
 		Ensure.NotNull(codeBlocker);
 
 		Validate(codeBlocker);
+
+		// The body is user code, rendered before the declaration so that a callback that throws
+		// leaves nothing behind (ktsu-dev/CodeBlocker#176).
+		string? body = TemplateRendering.RenderBody(codeBlocker, BodyFactory);
 		base.WriteTo(codeBlocker);
 		TemplateRendering.WriteTypeParameterList(codeBlocker, TypeParameters);
 		TemplateRendering.WriteParameterList(codeBlocker, Parameters);
 		TemplateRendering.WriteConstraints(codeBlocker, Constraints);
-		TemplateRendering.WriteBody(codeBlocker, BodyFactory);
+		TemplateRendering.WriteBody(codeBlocker, body);
 	}
 
 	/// <inheritdoc/>

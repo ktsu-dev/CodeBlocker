@@ -72,13 +72,17 @@ public class OperatorTemplate : MemberTemplate
 		Validate(codeBlocker);
 		string signature = Signature;
 
+		// The body is user code, rendered before the declaration so that a callback that throws
+		// leaves nothing behind (ktsu-dev/CodeBlocker#176).
+		string? body = TemplateRendering.RenderBody(codeBlocker, BodyFactory);
+
 		// Not through the MemberTemplate implementation: an operator's signature is its symbol and
 		// result type, not a type followed by a name.
 		codeBlocker.AddTemplate(this);
 		codeBlocker.Write(signature);
 
 		TemplateRendering.WriteParameterList(codeBlocker, Parameters);
-		TemplateRendering.WriteBody(codeBlocker, BodyFactory);
+		TemplateRendering.WriteBody(codeBlocker, body);
 	}
 
 	/// <inheritdoc/>
