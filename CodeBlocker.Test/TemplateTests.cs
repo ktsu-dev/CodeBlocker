@@ -2736,6 +2736,52 @@ public sealed class TemplateTests
 
 	#endregion
 
+	#region Line endings of callback text
+
+	// A callback's text usually comes from a raw or verbatim string literal in the generator, whose
+	// line endings follow how its source was checked out. The output takes the writer's terminator
+	// throughout either way (ktsu-dev/CodeBlocker#123).
+
+	private static string RenderClassWithMethod(string newLine, string body)
+	{
+		using CodeBlocker codeBlocker = CodeBlocker.Create(CodeBlocker.DefaultIndentString, newLine);
+		codeBlocker.AddClass(new ClassTemplate
+		{
+			Name = "C",
+			Members = { new MethodTemplate { Type = "int", Name = "M", BodyFactory = b => b.WriteLine(body) } },
+		});
+		return codeBlocker.ToString();
+	}
+
+	[TestMethod]
+	public void ACrLfBodyUnderAnLfWriterComesOutLfOnly() =>
+		Assert.AreEqual(
+			"class C\n{\n\tint M()\n\t{\n\t\treturn 1;\n\t}\n}\n",
+			RenderClassWithMethod(NewLines.Lf, "{\r\n\treturn 1;\r\n}"));
+
+	[TestMethod]
+	public void AnLfBodyUnderACrLfWriterKeepsItsBracesAndIndent() =>
+		Assert.AreEqual(
+			"class C\r\n{\r\n\tint M()\r\n\t{\r\n\t\treturn 1;\r\n\t}\r\n}\r\n",
+			RenderClassWithMethod(NewLines.CrLf, "{\n\treturn 1;\n}"));
+
+	[TestMethod]
+	public void AnLfExpressionBodyUnderACrLfWriterIsIndentedAndCrLf()
+	{
+		using CodeBlocker codeBlocker = CodeBlocker.Create(CodeBlocker.DefaultIndentString, NewLines.CrLf);
+		codeBlocker.AddClass(new ClassTemplate
+		{
+			Name = "C",
+			Members = { new PropertyTemplate { Type = "int[]", Name = "P", ExpressionBodyFactory = b => b.Write("[\n\t1,\n\t2,\n]") } },
+		});
+
+		Assert.AreEqual(
+			"class C\r\n{\r\n\tint[] P => [\r\n\t\t1,\r\n\t\t2,\r\n\t];\r\n}\r\n",
+			codeBlocker.ToString());
+	}
+
+	#endregion
+
 	#region Throwing callbacks
 
 	// A BodyFactory is user code and may throw. When it does, the exception propagates and nothing
