@@ -13,4 +13,8 @@
     <ItemGroup>
     <ProjectReference Include="..\CodeBlocker\CodeBlocker.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
 </Project>
