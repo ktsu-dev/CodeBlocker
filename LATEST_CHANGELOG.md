@@ -1,6 +1,6 @@
-## v2.4.7-pre.1 (prerelease)
+## v2.4.7 (patch)
 
 Changes since v2.4.6:
 
-- Bump the ktsu group with 9 updates (dependabot[bot])
+- Keep a source file's usings inside its namespace when it has attributes [patch] (Claude)
 
