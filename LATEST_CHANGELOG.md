@@ -1,8 +1,7 @@
-## v2.4.7 (patch)
+## v2.4.8-pre.1 (prerelease)
 
-Changes since v2.4.6:
+Changes since v2.4.7:
 
-- Keep a source file's usings inside its namespace when it has attributes [patch] (Claude)
-- Merge remote-tracking branch 'origin/main' into claude/codeblocker-123-mixed-line-endings (Claude)
-- Split template callback text on every line break, not only the writer's terminator [patch] (Claude)
+- Bump Polyfill from 12.1.0 to 12.2.0 (dependabot[bot])
+- Bump the ktsu group with 9 updates (dependabot[bot])
 
